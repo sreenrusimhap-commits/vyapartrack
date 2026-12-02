@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VyaparTrack — Small Vendor Profit, Loss & Expiry Manager</title>
+  <meta name="theme-color" content="#1e1b4b" />
+  <meta name="description" content="Track monthly purchases, sales, profit and loss, stock and expiry reminders." />
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen font-sans">
+
+  <!-- Header -->
+  <header class="bg-indigo-950 text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="bg-emerald-400 text-indigo-950 p-2 rounded-xl font-black text-lg">
+          ₹%
+        </div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight">VyaparTrack</h1>
+          <p class="text-xs text-indigo-300">Monthly Stock Profit/Loss Analyzer & Expiry Alert System</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <select id="monthFilter" onchange="renderDashboard()"
+          class="bg-indigo-900 border border-indigo-700 text-white text-xs font-semibold px-3 py-2 rounded-lg outline-none">
+          <option value="ALL">All Months</option>
+        </select>
+        <button type="button" onclick="loadSampleData()"
+          class="text-xs bg-indigo-800 hover:bg-indigo-700 px-3 py-2 rounded-lg border border-indigo-700 transition">
+          Load Sample Data
+        </button>
+        <button type="button" onclick="clearAllData()"
+          class="text-xs bg-rose-900/60 hover:bg-rose-800 text-rose-200 px-3 py-2 rounded-lg border border-rose-800 transition">
+          Reset
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- Expiry Reminder Banner -->
+    <div id="expiryAlertBox" class="hidden rounded-2xl border p-4 shadow-sm">
+      <div class="flex items-start gap-3">
+        <span class="text-2xl">⏰</span>
+        <div class="flex-1">
+          <h2 id="expiryAlertTitle" class="font-bold text-sm">Expiry Reminders</h2>
+          <ul id="expiryAlertList" class="mt-1.5 space-y-1 text-xs"></ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top KPI Summary Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+        <span class="text-xs font-semibold uppercase text-slate-400">Total Purchase Cost</span>
+        <p id="kpiCost" class="text-2xl font-black text-slate-900 mt-1">₹0.00</p>
+        <span class="text-xs text-slate-500">Monthly stock investment</span>
+      </div>
+
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+        <span class="text-xs font-semibold uppercase text-slate-400">Total Sales Revenue</span>
+        <p id="kpiRevenue" class="text-2xl font-black text-indigo-600 mt-1">₹0.00</p>
+        <span class="text-xs text-slate-500">Earned from units sold</span>
+      </div>
+
+      <div id="kpiNetCard" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+        <span class="text-xs font-semibold uppercase text-slate-400">Net Status (Profit / Loss)</span>
+        <p id="kpiNet" class="text-2xl font-black text-emerald-600 mt-1">₹0.00</p>
+        <span id="kpiStatusBadge" class="inline-block mt-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+          No Data Yet
+        </span>
+      </div>
+
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+        <span class="text-xs font-semibold uppercase text-slate-400">Unsold / At-Risk Stock</span>
+        <p id="kpiUnsold" class="text-2xl font-black text-amber-600 mt-1">₹0.00</p>
+        <span id="kpiExpiryCount" class="text-xs text-slate-500">0 items expiring soon</span>
+      </div>
+    </section>
+
+    <!-- Grid: Add Product Form + Smart Business Advisor -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- Left: Add Monthly Product Form -->
+      <section class="lg:col-span-5 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+        <h2 class="text-base font-bold text-slate-900 mb-4 flex items-center gap-2">
+          <span class="w-2 h-5 bg-indigo-600 rounded-full"></span>
+          Add Monthly Purchased Product
+        </h2>
+
+        <form id="productForm" onsubmit="addProduct(event)" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Product Name *</label>
+              <input type="text" id="prodName" required placeholder="e.g. Milk Packets 1L"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Purchase Month *</label>
+              <input type="month" id="prodMonth" required
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Bought Price / Unit (₹) *</label>
+              <input type="number" id="buyPrice" required min="0" step="0.01" placeholder="40"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Selling Price / Unit (₹) *</label>
+              <input type="number" id="sellPrice" required min="0" step="0.01" placeholder="48"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Quantity Bought *</label>
+              <input type="number" id="qtyBought" required min="1" placeholder="100"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Quantity Sold *</label>
+              <input type="number" id="qtySold" required min="0" placeholder="85"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Product Expiry Date *</label>
+            <input type="date" id="expiryDate" required
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+          </div>
+
+          <button type="submit"
+            class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl transition shadow-sm text-sm">
+            + Save Product & Analyze Profit/Loss
+          </button>
+        </form>
+      </section>
+
+      <!-- Right: Actionable Profit & Loss Control Advisor -->
+      <section class="lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <span class="w-2 h-5 bg-emerald-500 rounded-full"></span>
+              Smart Profit Booster & Loss Control Guide
+            </h2>
+            <span class="text-xs font-semibold text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-full">Auto-Analysis</span>
+          </div>
+
+          <div id="advisorContainer" class="space-y-3 text-sm">
+            <!-- Dynamic advice cards injected here -->
+          </div>
+        </div>
+
+        <div class="mt-5 pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div class="bg-emerald-50 border border-emerald-200 p-3 rounded-xl">
+            <p class="font-bold text-emerald-900 mb-1">How to Increase Profit</p>
+            <ul class="list-disc list-inside text-emerald-800 space-y-1">
+              <li>Bundle high-margin items with fast-selling daily essentials.</li>
+              <li>Buy top-selling monthly products in bulk for wholesale discounts.</li>
+              <li>Keep at least 15–20% margin on perishable goods.</li>
+            </ul>
+          </div>
+          <div class="bg-rose-50 border border-rose-200 p-3 rounded-xl">
+            <p class="font-bold text-rose-900 mb-1">How to Control Loss</p>
+            <ul class="list-disc list-inside text-rose-800 space-y-1">
+              <li>Run "Buy 1 Get 1" or 20% off clearance 5 days before expiry.</li>
+              <li>Reduce next month's order quantity for items with &lt;70% sell-through.</li>
+              <li>Follow FIFO (First-In, First-Out) shelf arrangement daily.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Product Inventory & Profit/Loss Table -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-base font-bold text-slate-900">Monthly Product Ledger</h2>
+        <span class="text-xs text-slate-500">Update "Sold Qty" anytime as you sell more units</span>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead>
+            <tr class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+              <th class="py-3 px-4">Product & Month</th>
+              <th class="py-3 px-4">Buy / Sell Price</th>
+              <th class="py-3 px-4">Bought / Sold</th>
+              <th class="py-3 px-4">Expiry Status</th>
+              <th class="py-3 px-4">Net Profit / Loss</th>
+              <th class="py-3 px-4 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody id="productTableBody" class="divide-y divide-slate-100">
+            <!-- Rows rendered dynamically -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    function escapeHTML(value) {
+      return String(value).replace(/[&<>"']/g, ch => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;",
+        '"': "&quot;", "'": "&#39;"
+      })[ch]);
+    }
+
+    let products = JSON.parse(localStorage.getItem("vyapar_products") || "[]");
+
+    // Initialize default month & expiry date
+    document.addEventListener("DOMContentLoaded", () => {
+      const today = new Date();
+      document.getElementById("prodMonth").value = today.toISOString().slice(0, 7);
+      const nextWeek = new Date(today.getTime() + 7 * 86400000);
+      document.getElementById("expiryDate").value = nextWeek.toISOString().slice(0, 10);
+
+      if (products.length === 0) {
+        loadSampleData(false);
+      } else {
+        updateMonthDropdown();
+        renderDashboard();
+      }
+    });
+
+    function saveToStorage() {
+      localStorage.setItem("vyapar_products", JSON.stringify(products));
+      updateMonthDropdown();
+      renderDashboard();
+    }
+
+    function addProduct(e) {
+      e.preventDefault();
+      const name = document.getElementById("prodName").value.trim();
+      const month = document.getElementById("prodMonth").value;
+      const buyPrice = parseFloat(document.getElementById("buyPrice").value);
+      const sellPrice = parseFloat(document.getElementById("sellPrice").value);
+      const qtyBought = parseInt(document.getElementById("qtyBought").value, 10);
+      const qtySold = parseInt(document.getElementById("qtySold").value, 10);
+      const expiryDate = document.getElementById("expiryDate").value;
+
+      if (qtySold > qtyBought) {
+        alert("Quantity sold cannot be greater than quantity bought!");
+        return;
+      }
+
+      products.unshift({
+        id: Date.now(),
+        name,
+        month,
+        buyPrice,
+        sellPrice,
+        qtyBought,
+        qtySold,
+        expiryDate
+      });
+
+      document.getElementById("productForm").reset();
+      document.getElementById("prodMonth").value = month;
+      saveToStorage();
+    }
+
+    function updateSoldQty(id, newSold) {
+      const item = products.find(p => p.id === id);
+      if (!item) return;
+      const parsed = Math.max(0, Math.min(item.qtyBought, parseInt(newSold, 10) || 0));
+      item.qtySold = parsed;
+      saveToStorage();
+    }
+
+    function deleteProduct(id) {
+      products = products.filter(p => p.id !== id);
+      saveToStorage();
+    }
+
+    function updateMonthDropdown() {
+      const select = document.getElementById("monthFilter");
+      const currentVal = select.value;
+      const months = [...new Set(products.map(p => p.month))].sort().reverse();
+      select.innerHTML = `<option value="ALL">All Months</option>` +
+        months.map(m => `<option value="${m}">${m}</option>`).join("");
+      if (months.includes(currentVal)) select.value = currentVal;
+    }
+
+    function getDaysUntilExpiry(expiryStr) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const exp = new Date(expiryStr);
+      exp.setHours(0, 0, 0, 0);
+      return Math.ceil((exp - today) / (1000 * 60 * 60 * 24));
+    }
+
+    function renderDashboard() {
+      const selectedMonth = document.getElementById("monthFilter").value;
+      const filtered = selectedMonth === "ALL"
+        ? products
+        : products.filter(p => p.month === selectedMonth);
+
+      let totalCost = 0;
+      let totalRevenue = 0;
+      let totalUnsoldValue = 0;
+      let expiryReminders = [];
+      let lossItems = [];
+      let lowSellItems = [];
+      let starItems = [];
+
+      const tbody = document.getElementById("productTableBody");
+      tbody.innerHTML = "";
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400 text-sm">No products recorded for this period. Add one above!</td></tr>`;
+      }
+
+      filtered.forEach(p => {
+        const itemCost = p.buyPrice * p.qtyBought;
+        const itemRevenue = p.sellPrice * p.qtySold;
+        const net = itemRevenue - itemCost;
+        const unsoldQty = p.qtyBought - p.qtySold;
+        const unsoldCost = unsoldQty * p.buyPrice;
+        const daysLeft = getDaysUntilExpiry(p.expiryDate);
+        const sellThrough = (p.qtySold / p.qtyBought) * 100;
+
+        totalCost += itemCost;
+        totalRevenue += itemRevenue;
+        totalUnsoldValue += unsoldCost;
+
+        // Track insights
+        if (net < 0) lossItems.push({ ...p, net, unsoldQty, daysLeft });
+        if (sellThrough < 65 && unsoldQty > 0) lowSellItems.push({ ...p, sellThrough, unsoldQty });
+        if (net > 0 && sellThrough >= 85) starItems.push({ ...p, net });
+
+        // Expiry check (for items still in stock or already expired)
+        if (daysLeft <= 7 && unsoldQty > 0) {
+          expiryReminders.push({ ...p, daysLeft, unsoldQty });
+        }
+
+        // Expiry Badge HTML
+        let expiryBadge = "";
+        if (daysLeft < 0) {
+          expiryBadge = `<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-700">Expired (${Math.abs(daysLeft)}d ago)</span>`;
+        } else if (daysLeft === 0) {
+          expiryBadge = `<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-700">Expires TODAY!</span>`;
+        } else if (daysLeft <= 7) {
+          expiryBadge = `<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">In ${daysLeft} day(s)</span>`;
+        } else {
+          expiryBadge = `<span class="px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700">${p.expiryDate} (${daysLeft}d)</span>`;
+        }
+
+        // Profit/Loss Cell HTML
+        const isProfit = net >= 0;
+        const netHtml = `
+          <div class="font-bold ${isProfit ? "text-emerald-600" : "text-rose-600"}">
+            ${isProfit ? "+" : "-"}₹${Math.abs(net).toFixed(2)}
+          </div>
+          <div class="text-[11px] text-slate-400">
+            ${isProfit ? "Profit" : "Loss"} (${unsoldQty} unsold)
+          </div>
+        `;
+
+        const tr = document.createElement("tr");
+        tr.className = "hover:bg-slate-50 transition";
+        tr.innerHTML = `
+          <td class="py-3 px-4">
+            <div class="font-bold text-slate-900">${escapeHTML(p.name)}</div>
+            <div class="text-xs text-slate-400">Month: ${p.month}</div>
+          </td>
+          <td class="py-3 px-4 text-xs">
+            <div>Buy: <span class="font-semibold">₹${p.buyPrice.toFixed(2)}</span></div>
+            <div>Sell: <span class="font-semibold text-indigo-600">₹${p.sellPrice.toFixed(2)}</span></div>
+          </td>
+          <td class="py-3 px-4 text-xs">
+            <div class="flex items-center gap-1.5">
+              <span>Sold:</span>
+              <input type="number" min="0" max="${p.qtyBought}" value="${p.qtySold}"
+                onchange="updateSoldQty(${p.id}, this.value)"
+                class="w-16 px-2 py-1 border border-slate-300 rounded text-center font-bold text-slate-800" />
+              <span class="text-slate-400">/ ${p.qtyBought}</span>
+            </div>
+          </td>
+          <td class="py-3 px-4">${expiryBadge}</td>
+          <td class="py-3 px-4">${netHtml}</td>
+          <td class="py-3 px-4 text-right">
+            <button onclick="deleteProduct(${p.id})" class="text-xs text-rose-600 hover:underline font-semibold">Delete</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      // Update KPI Cards
+      const netTotal = totalRevenue - totalCost;
+      document.getElementById("kpiCost").textContent = `₹${totalCost.toFixed(2)}`;
+      document.getElementById("kpiRevenue").textContent = `₹${totalRevenue.toFixed(2)}`;
+      document.getElementById("kpiUnsold").textContent = `₹${totalUnsoldValue.toFixed(2)}`;
+      document.getElementById("kpiExpiryCount").textContent = `${expiryReminders.length} product(s) expiring within 7 days`;
+
+      const kpiNet = document.getElementById("kpiNet");
+      const kpiBadge = document.getElementById("kpiStatusBadge");
+      kpiNet.textContent = `${netTotal >= 0 ? "+" : "-"}₹${Math.abs(netTotal).toFixed(2)}`;
+
+      if (filtered.length === 0) {
+        kpiNet.className = "text-2xl font-black text-slate-400 mt-1";
+        kpiBadge.className = "inline-block mt-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600";
+        kpiBadge.textContent = "No Products";
+      } else if (netTotal > 0) {
+        kpiNet.className = "text-2xl font-black text-emerald-600 mt-1";
+        kpiBadge.className = "inline-block mt-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800";
+        const margin = ((netTotal / totalCost) * 100).toFixed(1);
+        kpiBadge.textContent = `IN PROFIT (+${margin}% ROI)`;
+      } else if (netTotal < 0) {
+        kpiNet.className = "text-2xl font-black text-rose-600 mt-1";
+        kpiBadge.className = "inline-block mt-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800";
+        kpiBadge.textContent = `IN LOSS (Recover ₹${Math.abs(netTotal).toFixed(0)})`;
+      } else {
+        kpiNet.className = "text-2xl font-black text-amber-600 mt-1";
+        kpiBadge.className = "inline-block mt-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800";
+        kpiBadge.textContent = "BREAK-EVEN (₹0)";
+      }
+
+      renderExpiryBanner(expiryReminders);
+      renderAdvisor(netTotal, lossItems, lowSellItems, starItems, expiryReminders);
+    }
+
+    function renderExpiryBanner(reminders) {
+      const box = document.getElementById("expiryAlertBox");
+      const list = document.getElementById("expiryAlertList");
+      const title = document.getElementById("expiryAlertTitle");
+
+      if (reminders.length === 0) {
+        box.classList.add("hidden");
+        return;
+      }
+
+      box.classList.remove("hidden");
+      const hasExpired = reminders.some(r => r.daysLeft < 0);
+      box.className = hasExpired
+        ? "rounded-2xl border border-rose-300 bg-rose-50 text-rose-950 p-4 shadow-sm"
+        : "rounded-2xl border border-amber-300 bg-amber-50 text-amber-950 p-4 shadow-sm";
+
+      title.textContent = `Expiry Alert: ${reminders.length} Product(s) Need Immediate Action!`;
+      list.innerHTML = reminders.map(r => {
+        const msg = r.daysLeft < 0
+          ? `<strong>${escapeHTML(r.name)}</strong> EXPIRED ${Math.abs(r.daysLeft)} day(s) ago with ${r.unsoldQty} unsold units (Loss: ₹${(r.unsoldQty * r.buyPrice).toFixed(0)}). Remove from shelf immediately.`
+          : `<strong>${escapeHTML(r.name)}</strong> expires in <strong>${r.daysLeft} day(s)</strong> (${r.expiryDate}) with ${r.unsoldQty} units left. Offer a discount today to recover ₹${(r.unsoldQty * r.buyPrice).toFixed(0)} cost!`;
+        return `<li>• ${msg}</li>`;
+      }).join("");
+    }
+
+    function renderAdvisor(netTotal, lossItems, lowSellItems, starItems, expiryReminders) {
+      const container = document.getElementById("advisorContainer");
+      let tips = [];
+
+      if (netTotal < 0) {
+        tips.push({
+          color: "border-rose-300 bg-rose-50 text-rose-900",
+          title: `⚠️ Overall Loss Alert (-₹${Math.abs(netTotal).toFixed(2)})`,
+          desc: `Your total sales haven't covered your purchase cost yet. Focus on selling remaining unsold stock before buying new inventory.`
+        });
+      } else if (netTotal > 0) {
+        tips.push({
+          color: "border-emerald-300 bg-emerald-50 text-emerald-900",
+          title: `✅ You Are In Profit (+₹${netTotal.toFixed(2)})`,
+          desc: `Reinvest 50% of this profit into fast-moving items and keep 50% as cash reserve.`
+        });
+      }
+
+      if (lossItems.length > 0) {
+        const worst = lossItems.sort((a, b) => a.net - b.net)[0];
+        const breakEvenUnits = Math.ceil((worst.buyPrice * worst.qtyBought) / worst.sellPrice);
+        const neededMore = Math.max(0, breakEvenUnits - worst.qtySold);
+        tips.push({
+          color: "border-amber-300 bg-amber-50 text-amber-950",
+          title: `📉 Control Loss on "${escapeHTML(worst.name)}" (Current Loss: -₹${Math.abs(worst.net).toFixed(0)})`,
+          desc: neededMore > 0 && neededMore <= worst.unsoldQty
+            ? `Sell at least <strong>${neededMore} more unit(s)</strong> at ₹${worst.sellPrice} to reach break-even and eliminate loss.`
+            : `Selling price (₹${worst.sellPrice}) is too close to buy price (₹${worst.buyPrice}). Increase selling price or negotiate a lower wholesale rate next month.`
+        });
+      }
+
+      if (starItems.length > 0) {
+        const best = starItems.sort((a, b) => b.net - a.net)[0];
+        tips.push({
+          color: "border-indigo-200 bg-indigo-50 text-indigo-950",
+          title: `🚀 Top Profit Maker: "${escapeHTML(best.name)}" (+₹${best.net.toFixed(0)})`,
+          desc: `High demand & healthy margin! Increase next month's order by 15–20% or ask your supplier for a bulk discount to boost profit further.`
+        });
+      }
+
+      if (lowSellItems.length > 0) {
+        const slow = lowSellItems[0];
+        tips.push({
+          color: "border-slate-300 bg-slate-50 text-slate-800",
+          title: `🛑 Slow-Moving Stock: "${escapeHTML(slow.name)}" (${slow.sellThrough.toFixed(0)}% sold)`,
+          desc: `You still have ${slow.unsoldQty} units sitting unsold. Cut next month's purchase quantity by 30% so your cash isn't locked up.`
+        });
+      }
+
+      if (tips.length === 0) {
+        tips.push({
+          color: "border-slate-200 bg-slate-50 text-slate-700",
+          title: "Add your monthly products to get custom profit & loss advice",
+          desc: "Enter bought price, selling price, quantities, and expiry dates on the left."
+        });
+      }
+
+      container.innerHTML = tips.map(t => `
+        <div class="p-3.5 rounded-xl border ${t.color}">
+          <p class="font-bold text-xs mb-1">${t.title}</p>
+          <p class="text-xs leading-relaxed">${t.desc}</p>
+        </div>
+      `).join("");
+    }
+
+    function loadSampleData(notify = true) {
+      const today = new Date();
+      const monthStr = today.toISOString().slice(0, 7);
+      const in3Days = new Date(today.getTime() + 3 * 86400000).toISOString().slice(0, 10);
+      const in20Days = new Date(today.getTime() + 20 * 86400000).toISOString().slice(0, 10);
+      const expired2Days = new Date(today.getTime() - 2 * 86400000).toISOString().slice(0, 10);
+
+      products = [
+        {
+          id: 1,
+          name: "Organic Milk 1L",
+          month: monthStr,
+          buyPrice: 45,
+          sellPrice: 55,
+          qtyBought: 100,
+          qtySold: 92,
+          expiryDate: in3Days
+        },
+        {
+          id: 2,
+          name: "Brown Bread Pack",
+          month: monthStr,
+          buyPrice: 30,
+          sellPrice: 40,
+          qtyBought: 60,
+          qtySold: 35,
+          expiryDate: expired2Days
+        },
+        {
+          id: 3,
+          name: "Basmati Rice 5kg",
+          month: monthStr,
+          buyPrice: 380,
+          sellPrice: 460,
+          qtyBought: 25,
+          qtySold: 23,
+          expiryDate: in20Days
+        },
+        {
+          id: 4,
+          name: "Fruit Juice Carton",
+          month: monthStr,
+          buyPrice: 80,
+          sellPrice: 95,
+          qtyBought: 40,
+          qtySold: 18,
+          expiryDate: in3Days
+        }
+      ];
+      saveToStorage();
+    }
+
+    function clearAllData() {
+      if (confirm("Clear all saved vendor products?")) {
+        products = [];
+        saveToStorage();
+      }
+    }
+  </script>
+</body>
+</html>
